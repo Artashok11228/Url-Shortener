@@ -18,14 +18,13 @@ class RecordClick
         string $ip,
         ?string $userAgent,
         ?string $referrer,
-        ?string $country,
         CarbonInterface $clickedAt,
     ): Click {
+        // country stays a nullable DB column for a future geo source; nothing fills it yet.
         return $link->clicks()->create([
             'ip_hash' => $this->hashIp($ip),
             'user_agent' => $userAgent,
             'referrer' => $referrer,
-            'country' => $country !== null ? strtoupper(substr($country, 0, 2)) : null,
             'browser' => $this->userAgents->browser($userAgent),
             'device' => $this->userAgents->device($userAgent),
             'clicked_at' => $clickedAt,

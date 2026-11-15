@@ -48,29 +48,46 @@ php artisan sail:install
 
 ### بدون Docker (محلی)
 
-برای توسعهٔ سریع می‌توانی SQLite استفاده کنی. برای رفتار واقعی redirect و کلیک همچنان Redis لازم است.
+`.env.example` پیش‌فرض Sail است. روی ماشین محلی معمولاً چند کلید را عوض می‌کنی؛ این طبیعی است و نباید `.env.example` را به تنظیمات شخصی‌ات شبیه کنی.
+
+برای توسعهٔ سریع می‌توانی SQLite بگذاری. برای cache و صف واقعی همچنان Redis روی `127.0.0.1` لازم است.
 
 ```bash
 cp .env.example .env
-# در .env مثلاً:
-# DB_CONNECTION=sqlite
-# # و DB_HOST / DB_DATABASE مربوط به MySQL را خالی بگذار یا مطابق سند Laravel تنظیم کن
-# CACHE_STORE=redis
-# QUEUE_CONNECTION=redis
-# REDIS_HOST=127.0.0.1
+```
+
+در `.env` این‌ها را تنظیم کن:
+
+```env
+DB_CONNECTION=sqlite
+DB_DATABASE=database/database.sqlite
+# DB_HOST / DB_PORT / DB_USERNAME / DB_PASSWORD برای sqlite لازم نیستند؛ می‌توانی کامنت‌شان کنی
+
+CACHE_STORE=redis
+QUEUE_CONNECTION=redis
+REDIS_HOST=127.0.0.1
+```
+
+نکتهٔ مهم: با `DB_CONNECTION=sqlite` مقدار `DB_DATABASE` باید **مسیر فایل** باشد (مثل بالا)، نه نامی مثل `shortener`. اگر همان نام بماند، Laravel فایلی به اسم `shortener` در ریشهٔ پروژه می‌سازد.
+
+بعد:
+
+```bash
 composer install
 php artisan key:generate
-touch database/database.sqlite   # اگر لازم بود
+touch database/database.sqlite   # اگر فایل هنوز نیست
 php artisan migrate
 php artisan db:seed
 php artisan serve
 ```
 
-ترمینال دوم:
+اگر `QUEUE_CONNECTION=redis` است، ترمینال دوم:
 
 ```bash
 php artisan queue:work redis
 ```
+
+اگر فقط می‌خواهی بدون worker کار کنی، موقتاً `QUEUE_CONNECTION=sync` بگذار؛ آن‌وقت کلیک داخل همان درخواست ثبت می‌شود و `queue:work` لازم نیست. برای demo واقعی صف، همان `redis` + worker را نگه دار.
 
 **هشدار:** `migrate:fresh` همهٔ جداول را پاک می‌کند. برای demo روی دادهٔ روزمرهٔ خودت اجرا نکن؛ فقط روی محیط تازه یا دیتابیس جدا.
 
@@ -119,12 +136,25 @@ curl -I http://localhost/my-launch
 | مسیر | چه اتفاقی می‌افتد؟ | فایل‌های کلیدی |
 |---|---|---|
 | ساخت لینک | اعتبارسنجی URL امن، تولید یا alias برای `code`، ذخیره با مالک | `app/Actions/CreateLink.php`, `StoreLinkRequest`, `SafeUrl`, `ShortCodeGenerator`, `LinkPolicy` |
-| Redirect + cache | خواندن از Redis یا دیتابیس، چک انقضا، `302`، ابطال cache هنگام ویرایش/حذف | `RedirectController`, `ResolveLink`, `LinkCache` |
+| Redirect + cache | خواندن از Redis یا دیتابیس، چک انقضا، `302`، ابطال cache هنگام ویرایش/حذف | `RedirectController`, `LinkCache`, `UpdateLink`, `DeleteLink` |
 | ثبت کلیک | بعد از redirect موفق، event → job روی صف Redis → INSERT در worker | `LinkClicked`, `DispatchRecordClickJob`, `RecordClickJob`, `RecordClick` |
-| دسترسی | API با Bearer Sanctum؛ داشبورد با session؛ هر کاربر لینک خودش (ادمین همه) | `AuthController`, `WebAuthController`, `LinkPolicy` |
+| دسترسی | API با Bearer Sanctum؛ داشبورد با session؛ هر کاربر لینک خودش (ادمین همه) | `AuthController`, `WebAuthController`, `LinkPolicy`, scopeی `visibleTo` |
 | داشبورد | لیست صفحه‌بندی‌شده با تگ و شمارش کلیک بدون N+1 | `DashboardController` (`with('tags')`, `withCount('clicks')`) |
 
-برای شروع خواندن کد، همین ترتیب پیشنهاد می‌شود: `CreateLink` → `ResolveLink` / `LinkCache` → `RecordClickJob` → `DashboardController`.
+برای شروع خواندن کد، همین ترتیب پیشنهاد می‌شود: `CreateLink` → `LinkCache` → `RecordClickJob` → `DashboardController`.
+
+## متغیرهای محیط مهم
+
+| متغیر | نقش | پیش‌فرض `.env.example` |
+|---|---|---|
+| `DB_*` | اتصال دیتابیس | MySQL داخل Sail (`DB_HOST=mysql`) |
+| `CACHE_STORE` | محل cache لینک | `redis` |
+| `QUEUE_CONNECTION` | محل صف ثبت کلیک | `redis` |
+| `REDIS_HOST` | آدرس Redis | `redis` (داخل Sail) |
+| `SHORTENER_CODE_LENGTH` | طول کد تولیدشده | `7` |
+| `SHORTENER_CACHE_TTL` | عمر cache لینک (ثانیه) | `3600` |
+
+جزئیات shortener در `config/shortener.php` است. تست‌ها مقادیر خودشان را از `phpunit.xml` می‌گیرند (`sqlite :memory:`، `CACHE_STORE=array`، `QUEUE_CONNECTION=sync`) و به `.env` تو وابسته نیستند.
 
 ## Cache، صف و worker
 
@@ -179,14 +209,21 @@ vendor/bin/pint
 
 ## خارج از محدوده و ایدهٔ آینده
 
-عمداً پیاده‌سازی نشده‌اند (مرز محصول آموزشی):
+عمداً پیاده‌سازی **نشده‌اند** (مرز محصول آموزشی):
 
-- Analytics پیشرفته و نمودار
-- Rate limit سخت‌تر، captcha، تشخیص سوءاستفاده
+- Analytics پیشرفته، نمودار، آمار روزانه، QR code، دستور purge کلیک‌های قدیمی
+- Rate limit سخت‌تر، captcha، تشخیص سوءاستفاده، blocklist مقصد
 - Idempotency key برای جلوگیری از کلیک تکراری
 - Frontend جدا (SPA)
 - دامنهٔ اختصاصی / چندمستأجری
 - CRUD کامل تگ از طریق API (تگ فقط از داشبورد)
+- پر کردن فیلد `country` روی کلیک (ستون هست، منبع geo نیست)
+
+**فراتر از متن حداقلی فازها، ولی در کد هست** (برای شفافیت رزومه/یادگیری):
+
+- `is_active` و غیرفعال‌سازی لینک از API
+- Soft delete: حذف → `404`؛ کد کوتاه آزاد نمی‌شود تا تداخل با لینک قدیمی پیش نیاید
+- ذخیرهٔ `user_agent` / `referrer` و استخراج browser/device برای داشبورد ساده (IP فقط به‌صورت hash)
 
 اگر بعداً ادامه بدهی، منطقی‌ترین قدم‌ها معمولاً idempotency کلیک و سخت‌کردن abuse روی ساخت لینک هستند.
 

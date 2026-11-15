@@ -18,14 +18,9 @@ class DashboardController extends Controller
     {
         Gate::authorize('viewAny', Link::class);
 
-        $user = $request->user();
-
-        $linksQuery = $user->isAdmin()
-            ? Link::query()
-            : $user->links();
-
         // Eager load tags and click counts so the list does not N+1.
-        $links = $linksQuery
+        $links = Link::query()
+            ->visibleTo($request->user())
             ->with('tags')
             ->withCount('clicks')
             ->latest()

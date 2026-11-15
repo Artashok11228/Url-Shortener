@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Actions\ResolveLink;
 use App\Events\LinkClicked;
+use App\Services\LinkCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -20,9 +20,9 @@ class RedirectController extends Controller
      * Expired links return 410 so the client can tell "gone" from "never existed".
      * Successful redirects fire LinkClicked so a queued job can store the click.
      */
-    public function __invoke(string $code, Request $request, ResolveLink $resolveLink): RedirectResponse
+    public function __invoke(string $code, Request $request, LinkCache $linkCache): RedirectResponse
     {
-        $link = $resolveLink->handle($code);
+        $link = $linkCache->remember($code);
 
         if ($link === null || ! $link->is_active) {
             throw new NotFoundHttpException;

@@ -61,6 +61,17 @@ class Link extends Model
         $query->where(fn (Builder $q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()));
     }
 
+    /**
+     * Admins see every link; other users only their own rows.
+     */
+    #[Scope]
+    protected function visibleTo(Builder $query, User $user): void
+    {
+        if (! $user->isAdmin()) {
+            $query->where('user_id', $user->id);
+        }
+    }
+
     public function isExpired(): bool
     {
         // Same boundary as notExpired(): expires_at <= now counts as expired.
@@ -69,6 +80,6 @@ class Link extends Model
 
     public function shortUrl(): string
     {
-        return url('/'.$this->code);
+        return route('links.redirect', ['code' => $this->code]);
     }
 }

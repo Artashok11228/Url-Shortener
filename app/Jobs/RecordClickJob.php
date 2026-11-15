@@ -56,7 +56,6 @@ class RecordClickJob implements ShouldQueue
             $this->ip,
             $this->userAgent,
             $this->referrer,
-            country: null,
             clickedAt: Carbon::parse($this->clickedAt),
         );
     }

@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Actions\CreateLink;
+use App\Actions\DeleteLink;
 use App\Actions\UpdateLink;
 use App\Http\Requests\StoreLinkRequest;
 use App\Http\Requests\UpdateLinkRequest;
 use App\Http\Resources\LinkResource;
 use App\Models\Link;
-use App\Services\LinkCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -23,14 +23,12 @@ class LinkController extends Controller
     {
         Gate::authorize('viewAny', Link::class);
 
-        $user = $request->user();
-
-        // Policy says "may list"; the query decides "which rows". Admins see everyone.
-        $linksQuery = $user->isAdmin()
-            ? Link::query()
-            : $user->links();
-
-        $links = $linksQuery->withCount('clicks')->latest()->paginate();
+        // Policy says "may list"; visibleTo decides "which rows".
+        $links = Link::query()
+            ->visibleTo($request->user())
+            ->withCount('clicks')
+            ->latest()
+            ->paginate();
 
         return LinkResource::collection($links);
     }
@@ -63,13 +61,11 @@ class LinkController extends Controller
         return LinkResource::make($updateLink->handle($link, $request->changes()));
     }
 
-    public function destroy(Link $link, LinkCache $linkCache): Response
+    public function destroy(Link $link, DeleteLink $deleteLink): Response
     {
         Gate::authorize('delete', $link);
 
-        $code = $link->code;
-        $link->delete();
-        $linkCache->forget($code);
+        $deleteLink->handle($link);
 
         return response()->noContent();
     }

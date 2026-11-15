@@ -35,7 +35,7 @@ class LinkManagementTest extends TestCase
 
         $code = $response->json('data.code');
         $this->assertSame(7, strlen($code));
-        $this->assertSame(url('/'.$code), $response->json('data.short_url'));
+        $this->assertSame(route('links.redirect', ['code' => $code]), $response->json('data.short_url'));
         $this->assertDatabaseHas('links', ['code' => $code, 'user_id' => $this->user->id]);
     }
 
