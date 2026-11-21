@@ -1,2 +1,4 @@
 # Local scan/cache only — the map itself is tracked.
 .cache/
+# Generated viewer. About 2MB, and it makes GitHub classify the repo as HTML.
+index.html

@@ -1,0 +1,309 @@
+openapi: 3.0.3
+info:
+  title: URL Shortener API
+  version: 1.0.0
+  description: |
+    Sanctum API for creating and managing short links.
+    Public redirects are not under `/api`: `GET /{code}` returns 302, 404, or 410.
+servers:
+  - url: http://localhost
+    description: Local `php artisan serve` or Sail
+tags:
+  - name: Auth
+  - name: Links
+paths:
+  /api/login:
+    post:
+      tags: [Auth]
+      summary: Log in and receive a Sanctum token
+      description: Limited to 5 attempts per minute for the same email and IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Credentials accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '422':
+          description: Missing fields, or email/password rejected with the same message
+  /api/me:
+    get:
+      tags: [Auth]
+      summary: Current user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Authenticated user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserEnvelope'
+        '401':
+          description: Missing or invalid token
+  /api/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the current token
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Token deleted
+        '401':
+          description: Missing or invalid token
+  /api/links:
+    get:
+      tags: [Links]
+      summary: List links visible to the current user
+      description: Owners see their own links. Admins see every link. Includes `clicks_count`.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Paginated links
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkPage'
+        '401':
+          description: Missing or invalid token
+    post:
+      tags: [Links]
+      summary: Create a short link
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreLinkRequest'
+      responses:
+        '201':
+          description: Link created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkEnvelope'
+        '401':
+          description: Missing or invalid token
+        '422':
+          description: Validation failed. Private or local destination URLs are rejected.
+  /api/links/{id}:
+    parameters:
+      - $ref: '#/components/parameters/LinkId'
+    get:
+      tags: [Links]
+      summary: Show one link
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkEnvelope'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Authenticated, but not the owner or an admin
+        '404':
+          description: Unknown id
+    patch:
+      tags: [Links]
+      summary: Update a link
+      description: Also accepts PUT. Send only the fields that change.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLinkRequest'
+      responses:
+        '200':
+          description: Updated link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkEnvelope'
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Authenticated, but not the owner or an admin
+        '404':
+          description: Unknown id
+        '422':
+          description: Validation failed
+    delete:
+      tags: [Links]
+      summary: Soft-delete a link
+      description: The code is not reused. Later visits to `GET /{code}` return 404.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Authenticated, but not the owner or an admin
+        '404':
+          description: Unknown id
+  /{code}:
+    get:
+      tags: [Links]
+      summary: Public redirect
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9_-]+$'
+      responses:
+        '302':
+          description: Active link. `Location` is the original URL.
+        '404':
+          description: Missing, inactive, or soft-deleted code
+        '410':
+          description: The link exists but `expires_at` has passed
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    LinkId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+  schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    StoreLinkRequest:
+      type: object
+      required: [original_url]
+      properties:
+        original_url:
+          type: string
+          format: uri
+          description: HTTP or HTTPS only. Private and local hosts are rejected.
+        alias:
+          type: string
+          nullable: true
+          minLength: 3
+          maxLength: 32
+          description: Optional custom code. Letters, numbers, dash, and underscore. Must be unique.
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Must be in the future when sent.
+    UpdateLinkRequest:
+      type: object
+      properties:
+        original_url:
+          type: string
+          format: uri
+        alias:
+          type: string
+          minLength: 3
+          maxLength: 32
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_active:
+          type: boolean
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [user, admin]
+    UserEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/User'
+    LoginResponse:
+      allOf:
+        - $ref: '#/components/schemas/UserEnvelope'
+        - type: object
+          properties:
+            token:
+              type: string
+            token_type:
+              type: string
+              example: Bearer
+    Link:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        short_url:
+          type: string
+          format: uri
+        original_url:
+          type: string
+          format: uri
+        is_active:
+          type: boolean
+        is_expired:
+          type: boolean
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        clicks_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    LinkEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Link'
+    LinkPage:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Link'
+        links:
+          type: object
+        meta:
+          type: object

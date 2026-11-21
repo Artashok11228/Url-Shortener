@@ -1,5 +1,7 @@
 # URL Shortener
 
+[![CI](https://github.com/Artashok11228/Url-Shortener/actions/workflows/ci.yml/badge.svg)](https://github.com/Artashok11228/Url-Shortener/actions/workflows/ci.yml)
+
 کوتاه‌کنندهٔ لینک با Laravel برای یادگیری بک‌اند و ارائه در رزومه.
 
 با این پروژه می‌توانی لینک کوتاه بسازی، آن را عمومی باز کنی (redirect)، کلیک را در پس‌زمینه ثبت کنی، و در داشبورد وب لینک‌ها، تگ‌ها و تعداد کلیک را ببینی. مدیریت لینک از API با توکن Sanctum هم ممکن است. هدف آموزشی است: مسیر درخواست، اعتبارسنجی، دسترسی، Redis cache، صف، و جلوگیری از N+1.
@@ -162,6 +164,14 @@ k6 run -e BASE_URL=http://127.0.0.1:8000 -e CODE=bench -e VUS=1 -e DURATION=20s 
 | eager (`with` + `withCount`) | ۲ query | ۲ query |
 
 جزئیات: [`docs/benchmarks/phase-06-n1.md`](docs/benchmarks/phase-06-n1.md).
+
+## مستندات API
+
+قرارداد درخواست‌ها در [`docs/openapi.yaml`](docs/openapi.yaml) است. همان فایل را در Swagger UI یا Postman ایمپورت کن.
+
+- `POST /api/login` یک توکن Sanctum برمی‌گرداند. بعدش هدر `Authorization: Bearer` لازم است.
+- لینک‌ها: `GET` و `POST` روی `/api/links`، و `GET` و `PATCH` و `DELETE` روی `/api/links/{id}`.
+- `GET /{code}` ریدایرکت عمومی است و توکن نمی‌خواهد: `302`، یا `404`، یا `410`.
 
 ## تست و قالب‌بندی
 

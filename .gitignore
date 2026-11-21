@@ -27,3 +27,9 @@ Homestead.yaml
 Thumbs.db
 
 /tools/
+
+/shortener
+/testing
+/dump.rdb
+*.sqlite
+*.sqlite-journal

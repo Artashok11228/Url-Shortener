@@ -1,6 +1,7 @@
 * text=auto eol=lf
 
-*.blade.php diff=html
+*.blade.php diff=html linguist-language=PHP
+floorplan/** linguist-generated
 *.css diff=css
 *.html diff=html
 *.md diff=markdown
