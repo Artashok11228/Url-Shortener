@@ -179,7 +179,7 @@ Branch: phase/07-project-delivery
 
 - فاز جاری: ۷ — آماده‌سازی برای ارائه
 - branch: `phase/07-project-delivery` (از روی `origin/main` پس از ادغام فاز ۶، commit پایه `7419b91`)
-- کارهای انجام‌شده: بازآرایی کامل README (راه‌اندازی، demo، مسیرهای اصلی، شواهد، خارج از محدوده)؛ LEARNING فاز ۷ با جمع‌بندی و محدودیت‌ها؛ هم‌خوانی دستورها با `.env.example`، `compose.yaml`، seeder و routeها؛ وضعیت فاز ۶ در جدول = ادغام‌شده.
+- کارهای انجام‌شده: بازآرایی کامل README به انگلیسی حرفه‌ای و آموزشی (overview، architecture، demo، API، reading path، شواهد، خارج از محدوده)؛ LEARNING فاز ۷ با جمع‌بندی و محدودیت‌ها؛ هم‌خوانی دستورها با `.env.example`، `compose.yaml`، seeder و routeها؛ وضعیت فاز ۶ در جدول = ادغام‌شده.
 - بررسی‌های انجام‌شده و نتیجه: `php artisan test --compact` → ۱۱۶ پاس، ۱ skip؛ Pint روی dirty بدون تغییر PHP؛ routeهای login/dashboard/api/redirect با README هم‌خوان؛ seeder همان اکانت‌ها و `/laravel`.
 - کارهای باقی‌مانده: ساخت PR توسط کاربر؛ ادغام روی `main` توسط کاربر.
 - تصمیم‌های مهم و دلیل آن‌ها: بدون فیچر جدید؛ یک README کامل به‌جای چند فایل demo؛ شواهد cache/N+1 از اسناد قبلی؛ بدون `migrate:fresh` روی دادهٔ فعلی کاربر.
